@@ -1,0 +1,2906 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>오늘의 여행 • 韓系清晰手帳旅遊規劃</title>
+  <!-- Leaflet 地圖與 html2canvas 截圖工具 (非阻塞載入) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="" defer></script>
+
+  <style>
+    /* ==========================================================================
+       1. 韓系清晰手帳色票與全域基礎變數 (100% 獨立 CSS，不依賴外部 CDN 排版)
+       ========================================================================== */
+    :root {
+      --bg-outer: #EFECE6;
+      --bg-cream: #FBF9F5;
+      --bg-card: #FFFFFF;
+      --bg-soft: #F5F2EC;
+      --border-hairline: #EAE4D9;
+      --border-dashed: #CBD5E1;
+
+      --text-main: #2C3137;
+      --text-sub: #6E7680;
+      --text-muted: #9AA2AC;
+
+      --slate-blue: #65809B;
+      --slate-blue-dark: #4E6882;
+      --slate-blue-light: #EEF3F8;
+
+      --dusty-rose-bg: #F5E5E7;
+      --dusty-rose-dot: #DC9EA5;
+      --dusty-rose-text: #4B3E40;
+
+      --cocoa: #7C685A;
+      --cocoa-light: #F3ECE5;
+      --danger: #D96B6B;
+      --success: #5E9C76;
+
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+
+      --shadow-card: 0 4px 18px rgba(44, 49, 55, 0.045);
+      --shadow-float: 0 8px 24px rgba(44, 49, 55, 0.12);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-outer);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 手機優先置中容器 */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: var(--bg-cream);
+      background-image: radial-gradient(#E3DDD2 0.75px, transparent 0.75px);
+      background-size: 18px 18px;
+      position: relative;
+      padding-bottom: 104px;
+      box-shadow: 0 0 40px rgba(44, 49, 55, 0.07);
+      border-left: 1px solid var(--border-hairline);
+      border-right: 1px solid var(--border-hairline);
+    }
+
+    /* 隱藏捲軸工具 */
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* ==========================================================================
+       2. 頂部工具列 (房間同步 / 截圖下載 / 一鍵清除)
+       ========================================================================== */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(251, 249, 245, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .room-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--cocoa-light);
+      border: 1px solid #E3D8CD;
+      color: var(--cocoa);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .room-pill:active { transform: scale(0.96); }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-tool {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-main);
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+      transition: all 0.15s ease;
+    }
+    .btn-tool:active { transform: scale(0.95); }
+    .btn-tool.danger {
+      color: var(--danger);
+      padding: 6px 9px;
+    }
+
+    /* ==========================================================================
+       3. 旅程封面卡片 (地點 / 天數 / 日期)
+       ========================================================================== */
+    .capture-zone {
+      padding: 14px 14px 8px 14px;
+    }
+
+    .cover-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 16px 16px 14px 16px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      margin-bottom: 14px;
+    }
+
+    /* 韓系紙膠帶裝飾 */
+    .cover-card::before {
+      content: "";
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%) rotate(-1.5deg);
+      width: 68px;
+      height: 16px;
+      background: rgba(230, 206, 182, 0.65);
+      border-left: 1px dashed rgba(124, 104, 90, 0.25);
+      border-right: 1px dashed rgba(124, 104, 90, 0.25);
+      border-radius: 2px;
+    }
+
+    .cover-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .cover-tag {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--cocoa);
+      background: var(--cocoa-light);
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+    }
+
+    .sync-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .cover-main-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+    }
+    .field-group.flex-1 { flex: 1; min-width: 0; }
+    .field-group.w-days { width: 78px; flex-shrink: 0; }
+
+    .mini-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cocoa);
+      margin-bottom: 2px;
+    }
+
+    .cover-input-title {
+      width: 100%;
+      border: none;
+      border-bottom: 1.5px dashed #D7CEC2;
+      background: transparent;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-main);
+      padding: 2px 0 4px 0;
+      outline: none;
+    }
+    .cover-input-title:focus { border-bottom-color: var(--slate-blue); }
+
+    .days-box {
+      display: flex;
+      align-items: center;
+      border-bottom: 1.5px dashed #D7CEC2;
+      padding-bottom: 4px;
+    }
+    .days-box input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--slate-blue);
+      outline: none;
+    }
+    .days-box span {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cocoa);
+      margin-left: 2px;
+    }
+
+    .cover-dates-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .date-pill-box {
+      background: var(--bg-cream);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 6px 10px;
+    }
+    .date-pill-box input[type="date"] {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+      margin-top: 2px;
+    }
+
+    /* ==========================================================================
+       4. 通用表單、按鈕與卡片元件
+       ========================================================================== */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 14px;
+    }
+
+    .notice-card {
+      background: #FFFDF9;
+      border: 1px solid #EAE0D2;
+      border-radius: var(--radius-xl);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 14px;
+    }
+
+    .notice-item-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-cream);
+      border: 1px solid #EFE9DF;
+      border-radius: 12px;
+      padding: 8px 10px;
+      margin-bottom: 7px;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+    .notice-item-row:last-of-type {
+      margin-bottom: 0;
+    }
+
+    /* 異地旅行常用語卡片樣式 */
+    .phrase-card {
+      background: #FFFFFF;
+      border: 1px solid #E7EFF6;
+      border-radius: var(--radius-xl);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 14px;
+    }
+
+    .phrase-entry {
+      background: var(--bg-cream);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      transition: border-color 0.15s ease;
+    }
+
+    .phrase-entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .phrase-zh-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cocoa);
+      outline: none;
+      padding: 2px 0;
+    }
+
+    .phrase-foreign-input {
+      width: 100%;
+      border: none;
+      border-bottom: 1px dashed #DCE4EC;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--slate-blue-dark);
+      outline: none;
+      padding: 3px 0 5px 0;
+      margin-bottom: 5px;
+    }
+
+    .phrase-pron-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--dusty-rose-bg);
+      border-radius: 9px;
+      padding: 4px 9px;
+    }
+
+    .phrase-pron-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--dusty-rose-text);
+      opacity: 0.8;
+      flex-shrink: 0;
+    }
+
+    .phrase-pron-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dusty-rose-text);
+      outline: none;
+    }
+
+    .phrase-add-box {
+      background: var(--slate-blue-light);
+      border: 1px dashed #B9CADB;
+      border-radius: 14px;
+      padding: 10px;
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--slate-blue);
+      color: #FFFFFF;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-soft);
+      color: var(--text-main);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-dashed-full {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #FFFFFF;
+      border: 1.5px dashed var(--border-dashed);
+      color: var(--slate-blue);
+      border-radius: 16px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-dashed-full:hover {
+      border-color: var(--slate-blue);
+      background: var(--slate-blue-light);
+    }
+
+    .input-ctrl, .textarea-ctrl, .select-ctrl {
+      width: 100%;
+      background: var(--bg-cream);
+      border: 1px solid var(--border-hairline);
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .input-ctrl:focus, .textarea-ctrl:focus, .select-ctrl:focus {
+      background: #FFFFFF;
+      border-color: var(--slate-blue);
+    }
+    .textarea-ctrl {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    /* 圖片上傳縮圖牆 */
+    .img-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .img-thumb-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-hairline);
+    }
+    .img-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      cursor: zoom-in;
+    }
+    .img-del-btn {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      border: none;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .img-upload-label {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      border: 1.5px dashed #C7BFB3;
+      background: var(--bg-cream);
+      color: var(--cocoa);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      gap: 2px;
+    }
+
+    /* ==========================================================================
+       5. 分頁 3：每日行程 (100% 還原附圖樣式 + 路線地圖)
+       ========================================================================== */
+    .day-tabs-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    .day-pill {
+      flex-shrink: 0;
+      min-width: 76px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-hairline);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .day-pill.active {
+      background: var(--slate-blue);
+      border-color: var(--slate-blue);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(101, 128, 155, 0.28);
+    }
+    .day-pill-title {
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .day-pill-date {
+      font-size: 10px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    /* 主時間軸卡片 (完全對齊附圖) */
+    .itinerary-card {
+      background: #FFFFFF;
+      border: 1px solid #ECE9E2;
+      border-radius: 26px;
+      padding: 20px 18px 18px 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 14px;
+    }
+
+    .itinerary-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .itinerary-day-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--slate-blue);
+    }
+
+    .timeline-row {
+      display: flex;
+      align-items: stretch;
+      gap: 14px;
+    }
+
+    .timeline-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 32px;
+      flex-shrink: 0;
+    }
+
+    .step-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--slate-blue);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(101, 128, 155, 0.25);
+    }
+
+    /* 附圖的粉色點狀垂直連接線 */
+    .step-dotted-line {
+      width: 4px;
+      flex: 1;
+      min-height: 46px;
+      margin: 4px 0;
+      background-image: radial-gradient(circle, var(--dusty-rose-dot) 2px, transparent 2.3px);
+      background-size: 4px 8px;
+      background-repeat: repeat-y;
+      background-position: center top;
+    }
+
+    .timeline-right {
+      flex: 1;
+      min-width: 0;
+      padding-bottom: 22px;
+    }
+    .timeline-row:last-child .timeline-right {
+      padding-bottom: 8px;
+    }
+
+    .stop-meta-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stop-time-transport {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stop-time {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--slate-blue);
+      letter-spacing: -0.01em;
+    }
+
+    .transport-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--dusty-rose-bg);
+      color: var(--dusty-rose-text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+    }
+
+    .stop-title-row {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+    }
+
+    .stop-title-link {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text-main);
+      text-decoration: none;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+    .stop-title-link:hover {
+      color: var(--slate-blue);
+    }
+
+    .pin-underlined {
+      display: inline-block;
+      border-bottom: 2px solid var(--slate-blue);
+      padding-bottom: 1px;
+      margin-left: 4px;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .stop-duration-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-sub);
+    }
+
+    /* 手帳感景點備註便條框 (每日行程 & 願望清單共用) */
+    .spot-note-memo {
+      margin-top: 8px;
+      background: #FAF6EE;
+      border: 1px solid #EAE2D3;
+      border-left: 3px solid var(--cocoa);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      color: var(--text-main);
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .spot-note-memo-icon {
+      flex-shrink: 0;
+      font-size: 13px;
+      margin-top: 1px;
+    }
+
+    .stop-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .icon-mini-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bg-soft);
+      color: var(--text-sub);
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .icon-mini-btn:hover { background: #E5E0D7; }
+
+    .itinerary-footer {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #F1EFEA;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .gmaps-route-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--slate-blue-dark);
+      text-decoration: none;
+      border-bottom: 1.5px solid var(--slate-blue-dark);
+      padding-bottom: 2px;
+      align-self: flex-start;
+    }
+
+    /* 內嵌當日路線地圖預覽區 */
+    .map-box {
+      width: 100%;
+      height: 230px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-soft);
+      position: relative;
+      margin-top: 10px;
+    }
+    #inline-route-map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .map-overlay-caption {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      z-index: 500;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(4px);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      color: var(--slate-blue-dark);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .leaflet-num-pin {
+      background: var(--slate-blue);
+      color: #FFFFFF;
+      border: 2.5px solid #FFFFFF;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.28);
+    }
+
+    /* ==========================================================================
+       6. 分頁 5：行前準備 (注意事項區 + 旅伴切換 + 獨立勾選清單)
+       ========================================================================== */
+    .person-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .person-chip {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .person-chip.active {
+      background: var(--cocoa);
+      border-color: var(--cocoa);
+      color: #FFFFFF;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-soft);
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      margin: 8px 0 4px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--slate-blue);
+      border-radius: var(--radius-pill);
+      transition: width 0.25s ease;
+    }
+
+    .check-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 4px;
+      border-bottom: 1px solid #F4F1EA;
+    }
+    .check-item-row:last-child { border-bottom: none; }
+
+    .check-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .check-label input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--slate-blue);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-label.done span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       7. 底部固定導覽列 (5 個分頁等寬按鈕)
+       ========================================================================== */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      z-index: 50;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-hairline);
+      box-shadow: 0 -4px 20px rgba(44, 49, 55, 0.06);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 6px calc(8px + env(safe-area-inset-bottom)) 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 2px;
+      border-radius: 14px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-item svg {
+      width: 20px;
+      height: 20px;
+      stroke-width: 1.9;
+    }
+    .nav-item.active {
+      color: var(--slate-blue);
+      background: var(--slate-blue-light);
+    }
+
+    /* ==========================================================================
+       8. 彈跳視窗 (Modals) & Toast 提示
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(34, 38, 43, 0.45);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--bg-cream);
+      border: 1px solid var(--border-hairline);
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: var(--shadow-float);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .chip-select-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .tag-chip {
+      border: 1px solid #EBD3D6;
+      background: var(--dusty-rose-bg);
+      color: var(--dusty-rose-text);
+      border-radius: var(--radius-pill);
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tag-chip:active { transform: scale(0.95); }
+
+    .toast-banner {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-12px);
+      z-index: 200;
+      background: var(--text-main);
+      color: #FFFFFF;
+      padding: 9px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .watermark-footer {
+      text-align: center;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      padding: 12px 0 6px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <!-- 頂部工具列：房間代碼共用 / 截圖留存 / 一鍵清除 -->
+    <header class="top-bar">
+      <button type="button" class="room-pill" onclick="openModal('modal-room')">
+        <span class="sync-dot"></span>
+        <span>房間:</span>
+        <strong id="header-room-code">SEOUL8</strong>
+        <span>⇄</span>
+      </button>
+
+      <div class="top-actions">
+        <button type="button" class="btn-tool" onclick="downloadJournalScreenshot()">
+          <span>📸</span>
+          <span>截圖留存</span>
+        </button>
+        <button type="button" class="btn-tool danger" title="一鍵清除重置" onclick="openModal('modal-reset')">
+          <span>🗑️ 清除</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 截圖擷取範圍 (包含封面資訊 + 目前分頁內容) -->
+    <main id="capture-area" class="capture-zone">
+      <!-- 旅程基本資訊卡片 -->
+      <section class="cover-card">
+        <div class="cover-badge-row">
+          <span class="cover-tag">✦ TRAVEL JOURNAL</span>
+          <span class="sync-label" id="sync-status-badge">旅伴即時共用中</span>
+        </div>
+
+        <div class="cover-main-row">
+          <div class="field-group flex-1">
+            <label class="mini-label" for="meta-destination">旅遊地點</label>
+            <input type="text" id="meta-destination" class="cover-input-title" placeholder="輸入旅遊地點 (例：首爾自由行)" oninput="updateMeta()" />
+          </div>
+          <div class="field-group w-days">
+            <label class="mini-label" for="meta-days">天數</label>
+            <div class="days-box">
+              <input type="number" id="meta-days" min="1" max="30" oninput="updateMeta()" />
+              <span>天</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="cover-dates-grid">
+          <div class="date-pill-box">
+            <label class="mini-label" for="meta-start-date">📅 出發日期</label>
+            <input type="date" id="meta-start-date" onchange="updateMeta()" />
+          </div>
+          <div class="date-pill-box">
+            <label class="mini-label" for="meta-end-date">📅 回程日期</label>
+            <input type="date" id="meta-end-date" onchange="updateMeta()" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 動態分頁主內容區 -->
+      <div id="tab-viewport"></div>
+
+      <div class="watermark-footer">— RECORDED WITH 오늘의 여행 PLANNER —</div>
+    </main>
+
+    <!-- 底部 5 分頁導覽列 -->
+    <nav class="bottom-nav" aria-label="主要導覽">
+      <button type="button" class="nav-item" id="tab-btn-flights" onclick="switchTab('flights')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>
+        <span>航班</span>
+      </button>
+
+      <button type="button" class="nav-item" id="tab-btn-stays" onclick="switchTab('stays')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
+        <span>住宿</span>
+      </button>
+
+      <button type="button" class="nav-item active" id="tab-btn-itinerary" onclick="switchTab('itinerary')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>每日行程</span>
+      </button>
+
+      <button type="button" class="nav-item" id="tab-btn-wishlist" onclick="switchTab('wishlist')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        <span>願望清單</span>
+      </button>
+
+      <button type="button" class="nav-item" id="tab-btn-packing" onclick="switchTab('packing')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>行前準備</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== 彈跳視窗群 ==================== -->
+
+  <!-- 1. 旅伴共用房間設定視窗 -->
+  <div id="modal-room" class="modal-backdrop" onclick="backdropClose(event, 'modal-room')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">👥 旅伴共用編輯房間</h3>
+        <button type="button" class="icon-mini-btn" onclick="closeModal('modal-room')">✕</button>
+      </div>
+      <p style="font-size:12px; color:var(--text-sub); margin-top:0;">
+        只要與旅伴使用相同的「房間代碼」或分享連結，即可共同編輯同一份旅遊手帳（支援同裝置多分頁即時同步與連結分享狀態）。
+      </p>
+      <div style="background:#fff; border:1px solid var(--border-hairline); border-radius:14px; padding:12px; margin-bottom:12px;">
+        <div class="mini-label">目前房間代碼</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
+          <strong id="modal-room-display" style="font-size:18px; letter-spacing:0.1em; color:var(--slate-blue);">SEOUL8</strong>
+          <button type="button" class="btn-primary" onclick="copyInviteUrl()">複製分享連結</button>
+        </div>
+      </div>
+
+      <div class="mini-label">切換 / 加入旅伴房間代碼</div>
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <input type="text" id="input-join-room" class="input-ctrl" placeholder="輸入代碼 (例: TOKYO5)" style="text-transform:uppercase; font-weight:700;" />
+        <button type="button" class="btn-secondary" onclick="switchRoomCode()">加入</button>
+      </div>
+
+      <button type="button" class="btn-dashed-full" onclick="createRandomRoom()">+ 產生全新空白房間代碼</button>
+    </div>
+  </div>
+
+  <!-- 2. 一鍵清除確認視窗 -->
+  <div id="modal-reset" class="modal-backdrop" onclick="backdropClose(event, 'modal-reset')">
+    <div class="modal-card" style="text-align:center;">
+      <div style="font-size:32px; margin-bottom:6px;">🧹</div>
+      <h3 class="modal-title" style="justify-content:center; margin-bottom:8px;">確定要一鍵清除所有行程資訊嗎？</h3>
+      <p style="font-size:12px; color:var(--text-sub); margin:0 0 16px 0;">
+        清除後將重置航班、住宿、每日行程、願望清單與行前勾選狀態，方便您開啟下一趟新旅程！<br />
+        <strong style="color:var(--cocoa);">建議先按上方「📸 截圖留存」保存本次紀錄。</strong>
+      </p>
+      <div class="grid-2">
+        <button type="button" class="btn-secondary" onclick="closeModal('modal-reset')">取消</button>
+        <button type="button" class="btn-primary" style="background:var(--danger);" onclick="executeFullReset()">確認全部清除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 新增 / 編輯每日行程景點視窗 -->
+  <div id="modal-itinerary-stop" class="modal-backdrop" onclick="backdropClose(event, 'modal-itinerary-stop')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="stop-modal-heading">📍 新增景點行程</h3>
+        <button type="button" class="icon-mini-btn" onclick="closeModal('modal-itinerary-stop')">✕</button>
+      </div>
+
+      <!-- 從願望清單快速導入列 -->
+      <div style="background:#fff; border:1px solid var(--border-hairline); border-radius:14px; padding:10px 12px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <span style="font-size:12px; color:var(--text-sub);">直接匯入口袋名單？</span>
+        <button type="button" class="btn-secondary" style="background:var(--dusty-rose-bg); border-color:#EBD3D6;" onclick="closeModal('modal-itinerary-stop'); openWishlistImportModal();">
+          ♥ 從願望清單導入
+        </button>
+      </div>
+
+      <input type="hidden" id="stop-edit-idx" value="-1" />
+
+      <div style="margin-bottom:10px;">
+        <label class="mini-label">景點 / 餐廳名稱 *</label>
+        <input type="text" id="stop-input-spot" class="input-ctrl" placeholder="輸入景點名稱 (例：景點1)" />
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label class="mini-label">交通方式 (可點選標籤或自由輸入)</label>
+        <div class="chip-select-group">
+          <button type="button" class="tag-chip" onclick="pickTransport('步行')">🚶 步行</button>
+          <button type="button" class="tag-chip" onclick="pickTransport('地鐵')">🚇 地鐵</button>
+          <button type="button" class="tag-chip" onclick="pickTransport('公車')">🚌 公車</button>
+          <button type="button" class="tag-chip" onclick="pickTransport('計程車')">🚕 計程車</button>
+        </div>
+        <input type="text" id="stop-input-transport" class="input-ctrl" placeholder="自由輸入交通方式..." value="步行" />
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="mini-label">時間</label>
+          <input type="time" id="stop-input-time" class="input-ctrl" value="15:48" />
+        </div>
+        <div>
+          <label class="mini-label">預計停留時間</label>
+          <input type="text" id="stop-input-duration" class="input-ctrl" placeholder="例：15 分鐘" value="15 分鐘" />
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label class="mini-label">參考連結 / 地圖網址 (選填)</label>
+        <input type="url" id="stop-input-link" class="input-ctrl" placeholder="https://maps.google.com/..." />
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label class="mini-label">備註 / 提醒事項 (選填，例：必點菜單、預約編號、出口資訊)</label>
+        <textarea id="stop-input-notes" class="textarea-ctrl" rows="3" placeholder="輸入景點備註或旅伴提醒..."></textarea>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-delete-stop" class="btn-secondary" style="color:var(--danger); display:none;" onclick="removeCurrentStop()">刪除</button>
+        <button type="button" class="btn-secondary" style="flex:1;" onclick="closeModal('modal-itinerary-stop')">取消</button>
+        <button type="button" class="btn-primary" style="flex:1;" onclick="saveItineraryStop()">儲存景點</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 從願望清單導入行程視窗 -->
+  <div id="modal-wishlist-import" class="modal-backdrop" onclick="backdropClose(event, 'modal-wishlist-import')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">♥ 選擇要導入 Day <span id="import-day-num">1</span> 的景點</h3>
+        <button type="button" class="icon-mini-btn" onclick="closeModal('modal-wishlist-import')">✕</button>
+      </div>
+      <div id="wishlist-import-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- 4B. 新增 / 編輯願望清單視窗 -->
+  <div id="modal-wishlist-edit" class="modal-backdrop" onclick="backdropClose(event, 'modal-wishlist-edit')">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="wish-modal-heading">♥ 新增願望清單景點</h3>
+        <button type="button" class="icon-mini-btn" onclick="closeModal('modal-wishlist-edit')">✕</button>
+      </div>
+
+      <input type="hidden" id="wish-edit-idx" value="-1" />
+
+      <div style="margin-bottom:10px;">
+        <label class="mini-label">分類標籤</label>
+        <select id="wish-input-category" class="select-ctrl">
+          <option value="美食咖啡">美食咖啡</option>
+          <option value="必去景點">必去景點</option>
+          <option value="逛街購物">逛街購物</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label class="mini-label">景點 / 餐廳名稱 *</label>
+        <input type="text" id="wish-input-name" class="input-ctrl" placeholder="輸入想去的餐廳或景點名稱..." />
+      </div>
+
+      <div class="grid-2" style="margin-bottom:10px;">
+        <div>
+          <label class="mini-label">位置 / 地鐵站</label>
+          <input type="text" id="wish-input-location" class="input-ctrl" placeholder="例：安國站 2 號出口" />
+        </div>
+        <div>
+          <label class="mini-label">地圖參考連結</label>
+          <input type="url" id="wish-input-maplink" class="input-ctrl" placeholder="https://maps.google.com/..." />
+        </div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label class="mini-label">備註 / 必吃必買筆記</label>
+        <textarea id="wish-input-notes" class="textarea-ctrl" rows="3" placeholder="輸入必點菜單、營業時間、抽號碼牌提醒等備註..."></textarea>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="btn-delete-wish" class="btn-secondary" style="color:var(--danger); display:none;" onclick="removeCurrentWishModal()">刪除</button>
+        <button type="button" class="btn-secondary" style="flex:1;" onclick="closeModal('modal-wishlist-edit')">取消</button>
+        <button type="button" class="btn-primary" style="flex:1;" onclick="saveWishlistModal()">儲存願望</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 圖片放大檢視 Lightbox -->
+  <div id="modal-lightbox" class="modal-backdrop" onclick="closeModal('modal-lightbox')" style="background:rgba(0,0,0,0.86);">
+    <div style="text-align:center; max-width:94vw;">
+      <img id="lightbox-preview-img" src="" alt="憑證截圖" style="max-width:100%; max-height:80vh; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,0.5);" />
+      <div style="color:#fff; font-size:12px; margin-top:10px; opacity:0.8;">點擊任意處關閉預覽</div>
+    </div>
+  </div>
+
+  <!-- 6. 常用語大字展示視窗 (方便直接給當地人看手機螢幕) -->
+  <div id="modal-phrase-zoom" class="modal-backdrop" onclick="backdropClose(event, 'modal-phrase-zoom')">
+    <div class="modal-card" style="text-align:center; padding:26px 20px;">
+      <div style="font-size:12px; font-weight:700; color:var(--cocoa); background:var(--cocoa-light); display:inline-block; padding:4px 12px; border-radius:999px; margin-bottom:14px;" id="zoom-phrase-zh">
+        中文意思
+      </div>
+      <div style="font-size:28px; font-weight:800; color:var(--slate-blue-dark); line-height:1.35; word-break:break-word; margin-bottom:14px;" id="zoom-phrase-foreign">
+        Foreign Text
+      </div>
+      <div style="background:var(--dusty-rose-bg); color:var(--dusty-rose-text); border-radius:12px; padding:8px 12px; font-size:14px; font-weight:600; margin-bottom:18px;" id="zoom-phrase-pron">
+        發音筆記
+      </div>
+      <div class="grid-2">
+        <button type="button" class="btn-secondary" onclick="copyZoomPhrase()">📋 複製外文</button>
+        <button type="button" class="btn-primary" onclick="closeModal('modal-phrase-zoom')">關閉大字卡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示橫幅 -->
+  <div id="toast-banner" class="toast-banner">已儲存變更</div>
+
+  <script>
+    /* ==========================================================================
+       資料模型、狀態管理與跨分頁即時同步機制
+       ========================================================================== */
+    const STORAGE_PREFIX = 'kr_travel_planner_v3_';
+    const syncChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('kr_trip_sync') : null;
+
+    function getDefaultPackingCategories() {
+      return [
+        {
+          id: 'cat_personal',
+          title: '個人用品',
+          items: [
+            '洗面乳、卸妝油', '護髮用品', '梳子', '化妝水、乳液', '化妝品',
+            '換洗衣物', '雨具', '髮圈', '衛生紙、棉', '濕紙巾',
+            '個人藥品', '眼鏡', '盥洗用品', '塑膠袋'
+          ].map((name, i) => ({ id: 'p_' + i, name, checked: false }))
+        },
+        {
+          id: 'cat_important',
+          title: '重要物品',
+          items: [
+            '機票資料', '護照', '身分證', '外幣', '台幣', '信用卡', '手機'
+          ].map((name, i) => ({ id: 'imp_' + i, name, checked: false }))
+        },
+        {
+          id: 'cat_3c',
+          title: '3C用品',
+          items: [
+            '手機充電器', '行動電源', '耳機'
+          ].map((name, i) => ({ id: '3c_' + i, name, checked: false }))
+        }
+      ];
+    }
+
+    function createInitialData() {
+      const today = new Date();
+      const end = new Date(today);
+      end.setDate(today.getDate() + 3);
+      const fmt = (d) => d.toISOString().split('T')[0];
+
+      return {
+        meta: {
+          destination: '首爾 4天3夜',
+          days: 4,
+          startDate: fmt(today),
+          endDate: fmt(end)
+        },
+        flights: [
+          {
+            id: 'fl_out',
+            label: '去程航班',
+            airline: '長榮航空',
+            flightNo: 'BR160',
+            depAirport: 'TPE 桃園',
+            arrAirport: 'ICN 仁川',
+            depTime: `${fmt(today)}T15:15`,
+            arrTime: `${fmt(today)}T18:45`,
+            notes: '第一航廈報到，托運行李 23kg',
+            images: []
+          },
+          {
+            id: 'fl_in',
+            label: '回程航班',
+            airline: '長榮航空',
+            flightNo: 'BR159',
+            depAirport: 'ICN 仁川',
+            arrAirport: 'TPE 桃園',
+            depTime: `${fmt(end)}T19:45`,
+            arrTime: `${fmt(end)}T21:20`,
+            notes: '預留 2.5 小時辦理退稅',
+            images: []
+          }
+        ],
+        stays: [
+          {
+            id: 'st_1',
+            name: '弘大 L7 飯店 (L7 Hongdae)',
+            address: '서울 마포구 양화로 141',
+            checkIn: fmt(today),
+            checkOut: fmt(end),
+            url: 'https://maps.google.com/?q=L7+Hongdae',
+            notes: '弘大入口站 1 號出口步行 2 分鐘，可先寄放行李',
+            images: []
+          }
+        ],
+        itinerary: {
+          1: [
+            {
+              id: 'it_1',
+              time: '15:48',
+              transport: '步行',
+              spot: '弘大延南洞散步街道',
+              duration: '15 分鐘',
+              link: 'https://maps.google.com/?q=Yeonnam-dong+Seoul',
+              notes: '從弘大入口站 3 號出口出來沿著京義線林蔭道散步拍照'
+            },
+            {
+              id: 'it_2',
+              time: '18:48',
+              transport: '步行',
+              spot: '延南洞烤肉晚餐',
+              duration: '20 分鐘',
+              link: 'https://maps.google.com/?q=Hongik+University+Station',
+              notes: '先用 CatchTable 線上抽號碼牌，必點厚切五花肉與大醬湯'
+            }
+          ],
+          2: [
+            {
+              id: 'it_3',
+              time: '10:30',
+              transport: '地鐵',
+              spot: '聖水洞 Cafe Onion',
+              duration: '60 分鐘',
+              link: 'https://maps.google.com/?q=Cafe+Onion+Seongsu',
+              notes: '招牌雪山麵包 Pandoro 必吃，2 樓天台座位光線很好'
+            },
+            {
+              id: 'it_4',
+              time: '13:00',
+              transport: '步行',
+              spot: '首爾林公園',
+              duration: '90 分鐘',
+              link: 'https://maps.google.com/?q=Seoul+Forest',
+              notes: '順路逛旁邊的聖水洞文創選物小店'
+            }
+          ]
+        },
+        wishlist: [
+          {
+            id: 'w_1',
+            category: '美食咖啡',
+            name: '倫敦貝果博物館 安國店',
+            location: '安國站 2 號出口',
+            mapLink: 'https://maps.google.com/?q=London+Bagel+Museum+Anguk',
+            notes: '建議早上先用 CatchTable 線上抽號碼牌'
+          },
+          {
+            id: 'w_2',
+            category: '逛街購物',
+            name: 'Tamburins 聖水旗艦店',
+            location: '聖水洞',
+            mapLink: 'https://maps.google.com/?q=Tamburins+Seongsu',
+            notes: '護手霜與香膏伴手禮'
+          }
+        ],
+        packing: {
+          notices: [
+            '護照效期需滿 6 個月以上，出發前先拍照備份雲端',
+            '行動電源需隨身攜帶登機，不可放入托運行李'
+          ],
+          phrases: [
+            {
+              id: 'ph_1',
+              zh: '請問洗手間在哪裡？',
+              foreign: '화장실이 어디예요?',
+              pron: '華江洗里 歐低耶喲？'
+            },
+            {
+              id: 'ph_2',
+              zh: '這個多少錢？請給我這個',
+              foreign: '이거 얼마예요? 이거 주세요',
+              pron: '以勾 歐媽耶喲？以勾 主塞喲'
+            },
+            {
+              id: 'ph_3',
+              zh: '請不要加香菜 / 我會過敏',
+              foreign: '고수 빼주세요 / 알레르기가 있어요',
+              pron: '勾蘇 培主塞喲 / 阿勒嚕기嘎 以搜喲'
+            }
+          ],
+          activePersonId: 'person_1',
+          people: [
+            { id: 'person_1', name: '旅伴 A', categories: getDefaultPackingCategories() },
+            { id: 'person_2', name: '旅伴 B', categories: getDefaultPackingCategories() }
+          ]
+        }
+      };
+    }
+
+    let state = {
+      roomCode: 'SEOUL8',
+      activeTab: 'itinerary',
+      selectedDay: 1,
+      showMap: true,
+      wishlistFilter: '全部',
+      data: createInitialData()
+    };
+
+    /* 確保舊存檔或重置資料也擁有 notices 與 phrases 陣列 */
+    function normalizePackingData() {
+      if (!state.data.packing) {
+        state.data.packing = {
+          notices: [],
+          phrases: [],
+          activePersonId: 'person_1',
+          people: [{ id: 'person_1', name: '旅伴 A', categories: getDefaultPackingCategories() }]
+        };
+      }
+      if (!Array.isArray(state.data.packing.notices)) {
+        state.data.packing.notices = [];
+      }
+      if (!Array.isArray(state.data.packing.phrases)) {
+        state.data.packing.phrases = [];
+      }
+    }
+
+    /* 初始化房間與載入儲存資料 */
+    function initApp() {
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get('room');
+      const savedRoom = localStorage.getItem('kr_active_room');
+      state.roomCode = (urlRoom || savedRoom || 'SEOUL8').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'SEOUL8';
+      localStorage.setItem('kr_active_room', state.roomCode);
+
+      loadRoomData(state.roomCode);
+      normalizePackingData();
+      renderAll();
+
+      // 監聽同瀏覽器其他分頁或儲存變更，實現旅伴即時同步
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_PREFIX + state.roomCode && e.newValue) {
+          try {
+            state.data = JSON.parse(e.newValue);
+            normalizePackingData();
+            renderAll(true);
+            showToast('🔄 旅伴剛更新了行程內容');
+          } catch (_) {}
+        }
+      });
+
+      if (syncChannel) {
+        syncChannel.onmessage = (msg) => {
+          if (msg.data && msg.data.room === state.roomCode) {
+            state.data = msg.data.payload;
+            normalizePackingData();
+            renderAll(true);
+          }
+        };
+      }
+    }
+
+    function loadRoomData(code) {
+      const raw = localStorage.getItem(STORAGE_PREFIX + code);
+      if (raw) {
+        try {
+          state.data = JSON.parse(raw);
+          normalizePackingData();
+          return;
+        } catch (_) {}
+      }
+      state.data = createInitialData();
+      persistData(false);
+    }
+
+    function persistData(reRender = true) {
+      try {
+        localStorage.setItem(STORAGE_PREFIX + state.roomCode, JSON.stringify(state.data));
+        if (syncChannel) {
+          syncChannel.postMessage({ room: state.roomCode, payload: state.data });
+        }
+        const badge = document.getElementById('sync-status-badge');
+        if (badge) badge.textContent = '已即時同步 ✓';
+      } catch (e) {
+        showToast('⚠️ 儲存空間已滿，建議刪除部分截圖');
+      }
+      if (reRender) renderAll();
+    }
+
+    /* ==========================================================================
+       通用輔助函式
+       ========================================================================== */
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('open');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('open');
+    }
+
+    function backdropClose(e, id) {
+      if (e.target.id === id) closeModal(id);
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightbox-preview-img').src = src;
+      openModal('modal-lightbox');
+    }
+
+    /* 圖片壓縮轉換為 Base64 (避免撐爆儲存空間) */
+    function handleMultiImageUpload(inputEl, callback) {
+      const files = Array.from(inputEl.files || []);
+      if (!files.length) return;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 800;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            callback(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+      inputEl.value = '';
+    }
+
+    /* 截圖下載留存 */
+    async function downloadJournalScreenshot() {
+      const target = document.getElementById('capture-area');
+      if (!target) return;
+      showToast('📸 正在產生手帳高畫質截圖...');
+      try {
+        if (typeof html2canvas === 'undefined') {
+          showToast('截圖工具載入中，請稍候再試');
+          return;
+        }
+        const canvas = await html2canvas(target, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#FBF9F5'
+        });
+        const link = document.createElement('a');
+        const dest = (state.data.meta.destination || '旅遊手帳').replace(/\s+/g, '_');
+        link.download = `${dest}_${state.activeTab}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('✅ 已下載手帳截圖！');
+      } catch (err) {
+        showToast('截圖完成失敗，請使用手機系統截圖');
+      }
+    }
+
+    /* 房間管理 */
+    function copyInviteUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', state.roomCode);
+      const shareStr = url.toString();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareStr).then(() => showToast('📋 已複製邀請連結！')).catch(() => fallbackCopy(shareStr));
+      } else {
+        fallbackCopy(shareStr);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('📋 已複製邀請連結！');
+    }
+
+    function switchRoomCode() {
+      const val = document.getElementById('input-join-room').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!val) return showToast('請輸入有效的房間代碼');
+      state.roomCode = val;
+      localStorage.setItem('kr_active_room', val);
+      loadRoomData(val);
+      closeModal('modal-room');
+      renderAll();
+      showToast(`已切換至房間：${val}`);
+    }
+
+    function createRandomRoom() {
+      const code = 'TRIP' + Math.floor(10 + Math.random() * 89);
+      state.roomCode = code;
+      localStorage.setItem('kr_active_room', code);
+      state.data = createInitialData();
+      persistData(true);
+      closeModal('modal-room');
+      showToast(`已建立新房間：${code}`);
+    }
+
+    /* 一鍵清除重置 */
+    function executeFullReset() {
+      state.data = {
+        meta: { destination: '', days: 3, startDate: '', endDate: '' },
+        flights: [
+          { id: 'fl_out', label: '去程航班', airline: '', flightNo: '', depAirport: '', arrAirport: '', depTime: '', arrTime: '', notes: '', images: [] },
+          { id: 'fl_in', label: '回程航班', airline: '', flightNo: '', depAirport: '', arrAirport: '', depTime: '', arrTime: '', notes: '', images: [] }
+        ],
+        stays: [],
+        itinerary: { 1: [] },
+        wishlist: [],
+        packing: {
+          notices: [],
+          phrases: [],
+          activePersonId: 'person_1',
+          people: [
+            { id: 'person_1', name: '旅伴 A', categories: getDefaultPackingCategories() }
+          ]
+        }
+      };
+      state.selectedDay = 1;
+      persistData(true);
+      closeModal('modal-reset');
+      showToast('🧹 已一鍵清除所有資訊，可開始規劃新旅程！');
+    }
+
+    /* ==========================================================================
+       封面資訊更新與分頁切換
+       ========================================================================== */
+    function updateMeta() {
+      state.data.meta.destination = document.getElementById('meta-destination').value;
+      const daysVal = Math.max(1, Math.min(30, parseInt(document.getElementById('meta-days').value) || 1));
+      state.data.meta.days = daysVal;
+      state.data.meta.startDate = document.getElementById('meta-start-date').value;
+      state.data.meta.endDate = document.getElementById('meta-end-date').value;
+      if (state.selectedDay > daysVal) state.selectedDay = daysVal;
+      persistData(state.activeTab === 'itinerary');
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.nav-item').forEach((btn) => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('tab-btn-' + tabName);
+      if (activeBtn) activeBtn.classList.add('active');
+      renderAll();
+    }
+
+    function getDayDateText(dayNum) {
+      const start = state.data.meta.startDate;
+      if (!start) return '';
+      const d = new Date(start + 'T00:00:00');
+      if (isNaN(d.getTime())) return '';
+      d.setDate(d.getDate() + (dayNum - 1));
+      const week = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+      return `${d.getMonth() + 1}/${d.getDate()}(${week})`;
+    }
+
+    /* ==========================================================================
+       主渲染控制器
+       ========================================================================== */
+    function renderAll(skipInputFocusCheck = false) {
+      document.getElementById('header-room-code').textContent = state.roomCode;
+      document.getElementById('modal-room-display').textContent = state.roomCode;
+
+      const destEl = document.getElementById('meta-destination');
+      if (!skipInputFocusCheck || document.activeElement !== destEl) {
+        destEl.value = state.data.meta.destination || '';
+      }
+      document.getElementById('meta-days').value = state.data.meta.days || 1;
+      document.getElementById('meta-start-date').value = state.data.meta.startDate || '';
+      document.getElementById('meta-end-date').value = state.data.meta.endDate || '';
+
+      const viewport = document.getElementById('tab-viewport');
+      if (state.activeTab === 'flights') viewport.innerHTML = renderFlightsView();
+      else if (state.activeTab === 'stays') viewport.innerHTML = renderStaysView();
+      else if (state.activeTab === 'itinerary') {
+        viewport.innerHTML = renderItineraryView();
+        if (state.showMap) {
+          setTimeout(() => initDayRouteMap(), 50);
+        }
+      }
+      else if (state.activeTab === 'wishlist') viewport.innerHTML = renderWishlistView();
+      else if (state.activeTab === 'packing') viewport.innerHTML = renderPackingView();
+    }
+
+    /* ==========================================================================
+       分頁 1：航班 (Flights)
+       ========================================================================== */
+    function renderFlightsView() {
+      return state.data.flights.map((fl, idx) => `
+        <div class="card">
+          <div class="section-header">
+            <h3 class="section-title">✈️ ${esc(fl.label)}</h3>
+            <span class="cover-tag">${esc(fl.flightNo || '未填班號')}</span>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:9px;">
+            <div>
+              <label class="mini-label">航空公司</label>
+              <input type="text" class="input-ctrl" value="${esc(fl.airline)}" placeholder="例：長榮航空" oninput="editFlight(${idx}, 'airline', this.value)" />
+            </div>
+            <div>
+              <label class="mini-label">航班編號</label>
+              <input type="text" class="input-ctrl" value="${esc(fl.flightNo)}" placeholder="例：BR160" oninput="editFlight(${idx}, 'flightNo', this.value)" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:9px;">
+            <div>
+              <label class="mini-label">出發機場</label>
+              <input type="text" class="input-ctrl" value="${esc(fl.depAirport)}" placeholder="例：TPE 桃園" oninput="editFlight(${idx}, 'depAirport', this.value)" />
+            </div>
+            <div>
+              <label class="mini-label">抵達機場</label>
+              <input type="text" class="input-ctrl" value="${esc(fl.arrAirport)}" placeholder="例：ICN 仁川" oninput="editFlight(${idx}, 'arrAirport', this.value)" />
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom:9px;">
+            <div>
+              <label class="mini-label">起飛時間</label>
+              <input type="datetime-local" class="input-ctrl" value="${esc(fl.depTime)}" onchange="editFlight(${idx}, 'depTime', this.value)" />
+            </div>
+            <div>
+              <label class="mini-label">抵達時間</label>
+              <input type="datetime-local" class="input-ctrl" value="${esc(fl.arrTime)}" onchange="editFlight(${idx}, 'arrTime', this.value)" />
+            </div>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <label class="mini-label">備註 (航廈 / 行李額度 / 報到時間)</label>
+            <textarea class="textarea-ctrl" placeholder="輸入航班備註..." oninput="editFlight(${idx}, 'notes', this.value)">${esc(fl.notes)}</textarea>
+          </div>
+
+          <div>
+            <label class="mini-label">機票 / 訂位截圖 (可上傳多張)</label>
+            <div class="img-grid">
+              ${(fl.images || []).map((src, imgIdx) => `
+                <div class="img-thumb-wrap">
+                  <img src="${src}" alt="航班截圖" onclick="openLightbox('${src}')" />
+                  <button type="button" class="img-del-btn" onclick="deleteFlightImg(${idx}, ${imgIdx})">✕</button>
+                </div>
+              `).join('')}
+              <label class="img-upload-label">
+                <span style="font-size:18px;">+</span>
+                <span>上傳截圖</span>
+                <input type="file" accept="image/*" multiple hidden onchange="addFlightImages(${idx}, this)" />
+              </label>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function editFlight(idx, key, val) {
+      state.data.flights[idx][key] = val;
+      persistData(false);
+    }
+
+    function addFlightImages(idx, inputEl) {
+      handleMultiImageUpload(inputEl, (dataUrl) => {
+        if (!state.data.flights[idx].images) state.data.flights[idx].images = [];
+        state.data.flights[idx].images.push(dataUrl);
+        persistData(true);
+      });
+    }
+
+    function deleteFlightImg(idx, imgIdx) {
+      state.data.flights[idx].images.splice(imgIdx, 1);
+      persistData(true);
+    }
+
+    /* ==========================================================================
+       分頁 2：住宿資訊 (Stays)
+       ========================================================================== */
+    function renderStaysView() {
+      const listHtml = state.data.stays.map((st, idx) => {
+        const mapSearchUrl = st.url && st.url.trim()
+          ? st.url
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.address || st.name || '')}`;
+        return `
+          <div class="card">
+            <div class="section-header">
+              <h3 class="section-title">🏨 住宿 #${idx + 1}</h3>
+              <div style="display:flex; gap:6px;">
+                <a href="${esc(mapSearchUrl)}" target="_blank" class="btn-secondary" style="text-decoration:none; color:var(--slate-blue);">📍 開啟地圖</a>
+                <button type="button" class="icon-mini-btn" style="color:var(--danger);" onclick="deleteStay(${idx})">🗑️</button>
+              </div>
+            </div>
+
+            <div style="margin-bottom:9px;">
+              <label class="mini-label">住宿名稱</label>
+              <input type="text" class="input-ctrl" value="${esc(st.name)}" placeholder="輸入飯店或民宿名稱" oninput="editStay(${idx}, 'name', this.value)" />
+            </div>
+
+            <div style="margin-bottom:9px;">
+              <label class="mini-label">住宿地址</label>
+              <input type="text" class="input-ctrl" value="${esc(st.address)}" placeholder="輸入地址 (方便直接導航)" oninput="editStay(${idx}, 'address', this.value)" />
+            </div>
+
+            <div class="grid-2" style="margin-bottom:9px;">
+              <div>
+                <label class="mini-label">入住日</label>
+                <input type="date" class="input-ctrl" value="${esc(st.checkIn)}" onchange="editStay(${idx}, 'checkIn', this.value)" />
+              </div>
+              <div>
+                <label class="mini-label">退房日</label>
+                <input type="date" class="input-ctrl" value="${esc(st.checkOut)}" onchange="editStay(${idx}, 'checkOut', this.value)" />
+              </div>
+            </div>
+
+            <div style="margin-bottom:9px;">
+              <label class="mini-label">參考網址 (訂房平台 / 地圖連結)</label>
+              <input type="url" class="input-ctrl" value="${esc(st.url)}" placeholder="https://..." oninput="editStay(${idx}, 'url', this.value)" />
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <label class="mini-label">備註 (密碼 / 寄放行李 / 早餐時間)</label>
+              <textarea class="textarea-ctrl" placeholder="輸入住宿備註..." oninput="editStay(${idx}, 'notes', this.value)">${esc(st.notes)}</textarea>
+            </div>
+
+            <div>
+              <label class="mini-label">訂房憑證 / 路線截圖</label>
+              <div class="img-grid">
+                ${(st.images || []).map((src, imgIdx) => `
+                  <div class="img-thumb-wrap">
+                    <img src="${src}" alt="住宿截圖" onclick="openLightbox('${src}')" />
+                    <button type="button" class="img-del-btn" onclick="deleteStayImg(${idx}, ${imgIdx})">✕</button>
+                  </div>
+                `).join('')}
+                <label class="img-upload-label">
+                  <span style="font-size:18px;">+</span>
+                  <span>上傳截圖</span>
+                  <input type="file" accept="image/*" multiple hidden onchange="addStayImages(${idx}, this)" />
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        ${listHtml || '<div class="card" style="text-align:center; color:var(--text-sub); font-size:13px;">尚未新增住宿資訊，點擊下方按鈕新增 🛏️</div>'}
+        <button type="button" class="btn-dashed-full" onclick="addStay()">+ 新增住宿資訊</button>
+      `;
+    }
+
+    function addStay() {
+      state.data.stays.push({
+        id: 'st_' + Date.now(),
+        name: '',
+        address: '',
+        checkIn: state.data.meta.startDate || '',
+        checkOut: state.data.meta.endDate || '',
+        url: '',
+        notes: '',
+        images: []
+      });
+      persistData(true);
+    }
+
+    function editStay(idx, key, val) {
+      state.data.stays[idx][key] = val;
+      persistData(false);
+    }
+
+    function deleteStay(idx) {
+      state.data.stays.splice(idx, 1);
+      persistData(true);
+    }
+
+    function addStayImages(idx, inputEl) {
+      handleMultiImageUpload(inputEl, (dataUrl) => {
+        if (!state.data.stays[idx].images) state.data.stays[idx].images = [];
+        state.data.stays[idx].images.push(dataUrl);
+        persistData(true);
+      });
+    }
+
+    function deleteStayImg(idx, imgIdx) {
+      state.data.stays[idx].images.splice(imgIdx, 1);
+      persistData(true);
+    }
+
+    /* ==========================================================================
+       分頁 3：每日行程 (100% 還原附圖時間軸 + 當日路線地圖預覽)
+       ========================================================================== */
+    function getTransportIcon(transport) {
+      const t = (transport || '').trim();
+      if (t.includes('步') || t.includes('走')) return '🚶';
+      if (t.includes('地鐵') || t.includes('捷運') || t.includes('火車') || t.includes('快線')) return '🚇';
+      if (t.includes('公車') || t.includes('巴士')) return '🚌';
+      if (t.includes('計程車') || t.includes('車')) return '🚕';
+      return '🚶';
+    }
+
+    function getGoogleMapsDayRouteUrl(day) {
+      const items = (state.data.itinerary[day] || []).filter((x) => x.spot && x.spot.trim());
+      const dest = (state.data.meta.destination || '').replace(/\d+天\d+夜/g, '').trim();
+      if (!items.length) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dest || 'Seoul')}`;
+      }
+      const queries = items.map((it) => encodeURIComponent(`${dest} ${it.spot}`.trim()));
+      if (queries.length === 1) {
+        return `https://www.google.com/maps/search/?api=1&query=${queries[0]}`;
+      }
+      const origin = queries[0];
+      const destination = queries[queries.length - 1];
+      const waypoints = queries.slice(1, -1).join('|');
+      return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypoints ? `&waypoints=${waypoints}` : ''}&travelmode=walking`;
+    }
+
+    function renderItineraryView() {
+      const totalDays = parseInt(state.data.meta.days) || 1;
+      const day = state.selectedDay;
+      const items = state.data.itinerary[day] || [];
+
+      // 上方日期時間軸
+      let dayTabsHtml = '<div class="day-tabs-scroll no-scrollbar">';
+      for (let d = 1; d <= totalDays; d++) {
+        const dateStr = getDayDateText(d);
+        dayTabsHtml += `
+          <button type="button" class="day-pill ${d === day ? 'active' : ''}" onclick="selectDay(${d})">
+            <span class="day-pill-title">Day ${d}</span>
+            ${dateStr ? `<span class="day-pill-date">${dateStr}</span>` : ''}
+          </button>
+        `;
+      }
+      dayTabsHtml += '</div>';
+
+      // 時間軸景點清單 (對齊參考圖片)
+      let stopsHtml = '';
+      if (!items.length) {
+        stopsHtml = `
+          <div style="text-align:center; padding:26px 10px; color:var(--text-sub); font-size:13px;">
+            Day ${day} 尚未安排任何景點 ✨<br />
+            <span style="font-size:12px; color:var(--text-muted);">點擊下方「+ 新增景點」或從願望清單導入</span>
+          </div>
+        `;
+      } else {
+        stopsHtml = items.map((item, idx) => {
+          const isLast = idx === items.length - 1;
+          const icon = getTransportIcon(item.transport);
+          const durationText = (item.duration || '15 分鐘').startsWith('預計停留')
+            ? item.duration
+            : `預計停留 ${item.duration || '15 分鐘'}`;
+          const spotUrl = (item.link && item.link.trim())
+            ? item.link
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((state.data.meta.destination || '') + ' ' + item.spot)}`;
+
+          return `
+            <div class="timeline-row">
+              <div class="timeline-left">
+                <div class="step-circle">${idx + 1}</div>
+                ${!isLast ? '<div class="step-dotted-line"></div>' : ''}
+              </div>
+
+              <div class="timeline-right">
+                <div class="stop-meta-line">
+                  <div class="stop-time-transport">
+                    <span class="stop-time">${esc(item.time || '09:00')}</span>
+                    <span class="transport-pill">${icon} ${esc(item.transport || '步行')}</span>
+                  </div>
+                  <div class="stop-actions">
+                    ${idx > 0 ? `<button type="button" class="icon-mini-btn" title="上移" onclick="moveStop(${idx}, -1)">↑</button>` : ''}
+                    ${idx < items.length - 1 ? `<button type="button" class="icon-mini-btn" title="下移" onclick="moveStop(${idx}, 1)">↓</button>` : ''}
+                    <button type="button" class="icon-mini-btn" title="編輯" onclick="openStopEditor(${idx})">✎</button>
+                  </div>
+                </div>
+
+                <div class="stop-title-row">
+                  <a href="${esc(spotUrl)}" target="_blank" class="stop-title-link">
+                    ${esc(item.spot)}<span class="pin-underlined">📍</span>
+                  </a>
+                </div>
+
+                <div class="stop-duration-row">
+                  <span>⏱</span>
+                  <span>${esc(durationText)}</span>
+                </div>
+
+                ${item.notes && item.notes.trim() ? `
+                  <div class="spot-note-memo">
+                    <span class="spot-note-memo-icon">📝</span>
+                    <span>${esc(item.notes)}</span>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const routeUrl = getGoogleMapsDayRouteUrl(day);
+
+      return `
+        ${dayTabsHtml}
+
+        <!-- 仿圖主白色行程卡片 -->
+        <div class="itinerary-card">
+          <div class="itinerary-card-top">
+            <span class="itinerary-day-label">DAY ${day} ITINERARY</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" class="btn-secondary" style="padding:5px 10px; font-size:11px; border-radius:999px;" onclick="openWishlistImportModal()">
+                ♥ 從願望清單導入
+              </button>
+              <span style="color:#C7D1DC; letter-spacing:2px; font-size:12px;">••</span>
+            </div>
+          </div>
+
+          <div>${stopsHtml}</div>
+
+          <div class="itinerary-footer">
+            <a href="${esc(routeUrl)}" target="_blank" class="gmaps-route-link">
+              🗺️ 在 Google 地圖開啟今日路線 ↗
+            </a>
+
+            <button type="button" class="btn-dashed-full" onclick="openStopEditor(-1)">
+              + 新增景點
+            </button>
+          </div>
+        </div>
+
+        <!-- 當日行程路線小地圖預覽卡片 -->
+        <div class="card">
+          <div class="section-header" style="margin-bottom:4px;">
+            <h3 class="section-title">🗺️ Day ${day} 旅遊路線地圖預覽</h3>
+            <button type="button" class="btn-secondary" style="padding:4px 10px; font-size:11px;" onclick="toggleInlineMap()">
+              ${state.showMap ? '收合地圖' : '展開地圖'}
+            </button>
+          </div>
+          ${state.showMap ? `
+            <div class="map-box">
+              <div id="inline-route-map"></div>
+              <div class="map-overlay-caption">
+                <span>共 ${items.length} 個景點 • 虛線串聯移動順序</span>
+                <strong id="map-geocode-status">定位中...</strong>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function selectDay(day) {
+      state.selectedDay = day;
+      renderAll();
+    }
+
+    function toggleInlineMap() {
+      state.showMap = !state.showMap;
+      renderAll();
+    }
+
+    function openStopEditor(idx) {
+      const day = state.selectedDay;
+      const list = state.data.itinerary[day] || [];
+      document.getElementById('stop-edit-idx').value = idx;
+      const delBtn = document.getElementById('btn-delete-stop');
+
+      if (idx >= 0 && list[idx]) {
+        const it = list[idx];
+        document.getElementById('stop-modal-heading').textContent = `📍 編輯景點 #${idx + 1}`;
+        document.getElementById('stop-input-time').value = it.time || '15:48';
+        document.getElementById('stop-input-duration').value = it.duration || '15 分鐘';
+        document.getElementById('stop-input-transport').value = it.transport || '步行';
+        document.getElementById('stop-input-spot').value = it.spot || '';
+        document.getElementById('stop-input-link').value = it.link || '';
+        document.getElementById('stop-input-notes').value = it.notes || '';
+        delBtn.style.display = 'inline-flex';
+      } else {
+        document.getElementById('stop-modal-heading').textContent = `📍 新增 Day ${day} 景點`;
+        document.getElementById('stop-input-time').value = '15:48';
+        document.getElementById('stop-input-duration').value = '15 分鐘';
+        document.getElementById('stop-input-transport').value = '步行';
+        document.getElementById('stop-input-spot').value = '';
+        document.getElementById('stop-input-link').value = '';
+        document.getElementById('stop-input-notes').value = '';
+        delBtn.style.display = 'none';
+      }
+      openModal('modal-itinerary-stop');
+    }
+
+    function pickTransport(val) {
+      document.getElementById('stop-input-transport').value = val;
+    }
+
+    function saveItineraryStop() {
+      const day = state.selectedDay;
+      if (!state.data.itinerary[day]) state.data.itinerary[day] = [];
+      const idx = parseInt(document.getElementById('stop-edit-idx').value);
+      const spot = document.getElementById('stop-input-spot').value.trim();
+      if (!spot) return showToast('請輸入景點名稱！');
+
+      const obj = {
+        id: idx >= 0 ? state.data.itinerary[day][idx].id : 'it_' + Date.now(),
+        time: document.getElementById('stop-input-time').value || '09:00',
+        transport: document.getElementById('stop-input-transport').value.trim() || '步行',
+        spot,
+        duration: document.getElementById('stop-input-duration').value.trim() || '30 分鐘',
+        link: document.getElementById('stop-input-link').value.trim(),
+        notes: document.getElementById('stop-input-notes').value.trim()
+      };
+
+      if (idx >= 0) state.data.itinerary[day][idx] = obj;
+      else state.data.itinerary[day].push(obj);
+
+      closeModal('modal-itinerary-stop');
+      persistData(true);
+      showToast(idx >= 0 ? '已更新景點與備註' : `已加入「${spot}」`);
+    }
+
+    function removeCurrentStop() {
+      const day = state.selectedDay;
+      const idx = parseInt(document.getElementById('stop-edit-idx').value);
+      if (idx >= 0) {
+        state.data.itinerary[day].splice(idx, 1);
+        closeModal('modal-itinerary-stop');
+        persistData(true);
+        showToast('已刪除該景點');
+      }
+    }
+
+    function moveStop(idx, delta) {
+      const day = state.selectedDay;
+      const list = state.data.itinerary[day];
+      const target = idx + delta;
+      if (target < 0 || target >= list.length) return;
+      [list[idx], list[target]] = [list[target], list[idx]];
+      persistData(true);
+    }
+
+    /* Leaflet 當日多點路線渲染 */
+    const geoCache = {};
+    let activeLeafletMap = null;
+
+    async function geocodeQuery(q) {
+      if (geoCache[q]) return geoCache[q];
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const arr = await res.json();
+        if (arr && arr.length) {
+          const pt = [parseFloat(arr[0].lat), parseFloat(arr[0].lon)];
+          geoCache[q] = pt;
+          return pt;
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async function initDayRouteMap() {
+      const el = document.getElementById('inline-route-map');
+      const statusEl = document.getElementById('map-geocode-status');
+      if (!el || typeof L === 'undefined') {
+        if (statusEl) statusEl.textContent = '離線模式';
+        return;
+      }
+
+      if (activeLeafletMap) {
+        activeLeafletMap.remove();
+        activeLeafletMap = null;
+      }
+
+      const day = state.selectedDay;
+      const items = (state.data.itinerary[day] || []).filter((x) => x.spot && x.spot.trim());
+      const dest = (state.data.meta.destination || 'Seoul').replace(/\d+天\d+夜/g, '').trim();
+
+      let center = [37.5665, 126.9780];
+      const destPt = await geocodeQuery(dest || 'Seoul');
+      if (destPt) center = destPt;
+
+      const map = L.map('inline-route-map', { zoomControl: false, attributionControl: false }).setView(center, 13);
+      activeLeafletMap = map;
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19
+      }).addTo(map);
+
+      if (!items.length) {
+        if (statusEl) statusEl.textContent = '尚無景點可連線';
+        return;
+      }
+
+      const coordsList = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        let pt = await geocodeQuery(`${dest} ${it.spot}`);
+        if (!pt) pt = await geocodeQuery(it.spot);
+        if (!pt) {
+          pt = [center[0] + i * 0.0045 - 0.002, center[1] + i * 0.0055 - 0.002];
+        }
+        coordsList.push(pt);
+
+        const markerIcon = L.divIcon({
+          className: 'leaflet-num-pin',
+          html: `${i + 1}`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+
+        L.marker(pt, { icon: markerIcon })
+          .addTo(map)
+          .bindPopup(`<strong>${i + 1}. ${esc(it.spot)}</strong><br/>${esc(it.time)} • ${esc(it.transport)}`);
+      }
+
+      if (coordsList.length > 1) {
+        L.polyline(coordsList, {
+          color: '#DC9EA5',
+          weight: 4,
+          opacity: 0.92,
+          dashArray: '6, 8'
+        }).addTo(map);
+      }
+
+      map.fitBounds(L.latLngBounds(coordsList), { padding: [30, 30], maxZoom: 15 });
+      if (statusEl) statusEl.textContent = `已標記 ${coordsList.length} 個停靠點 ✓`;
+    }
+
+    /* ==========================================================================
+       分頁 4：願望清單 (Wishlist) + 導入行程功能
+       ========================================================================== */
+    function renderWishlistView() {
+      const cats = ['全部', '美食咖啡', '必去景點', '逛街購物', '其他'];
+      const filterBar = `
+        <div class="day-tabs-scroll no-scrollbar">
+          ${cats.map((c) => `
+            <button type="button" class="person-chip ${state.wishlistFilter === c ? 'active' : ''}" onclick="setWishlistFilter('${c}')">
+              ${c}
+            </button>
+          `).join('')}
+        </div>
+      `;
+
+      const filtered = state.data.wishlist.filter((w) => state.wishlistFilter === '全部' || w.category === state.wishlistFilter);
+      const totalDays = parseInt(state.data.meta.days) || 1;
+
+      const listHtml = filtered.map((w) => {
+        const realIdx = state.data.wishlist.indexOf(w);
+        const mapHref = (w.mapLink && w.mapLink.trim())
+          ? w.mapLink
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((w.location || '') + ' ' + w.name)}`;
+
+        let dayOptions = '';
+        for (let d = 1; d <= totalDays; d++) {
+          dayOptions += `<option value="${d}">導入 Day ${d}</option>`;
+        }
+
+        return `
+          <div class="card">
+            <div class="section-header" style="margin-bottom:8px;">
+              <span class="transport-pill">${esc(w.category || '必去景點')}</span>
+              <div style="display:flex; gap:5px;">
+                <button type="button" class="icon-mini-btn" title="編輯願望與備註" onclick="openWishlistEditor(${realIdx})">✎</button>
+                <button type="button" class="icon-mini-btn" style="color:var(--danger);" title="刪除" onclick="deleteWishlist(${realIdx})">🗑️</button>
+              </div>
+            </div>
+
+            <div style="margin-bottom:8px;">
+              <input type="text" class="input-ctrl" style="font-weight:700; font-size:14px;" value="${esc(w.name)}" placeholder="景點 / 餐廳名稱" oninput="editWishlist(${realIdx}, 'name', this.value)" />
+            </div>
+
+            <div class="grid-2" style="margin-bottom:8px;">
+              <input type="text" class="input-ctrl" value="${esc(w.location)}" placeholder="位置 / 地鐵站" oninput="editWishlist(${realIdx}, 'location', this.value)" />
+              <input type="url" class="input-ctrl" value="${esc(w.mapLink)}" placeholder="地圖參考連結" oninput="editWishlist(${realIdx}, 'mapLink', this.value)" />
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <label class="mini-label">📝 備註 / 必吃必買筆記</label>
+              <textarea class="textarea-ctrl" rows="2" placeholder="輸入景點備註、必點菜單或注意事項..." oninput="editWishlist(${realIdx}, 'notes', this.value)">${esc(w.notes || '')}</textarea>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <a href="${esc(mapHref)}" target="_blank" class="btn-secondary" style="text-decoration:none; color:var(--slate-blue);">📍 查看地圖位置</a>
+              <div style="display:flex; gap:5px;">
+                <select id="wish-day-sel-${realIdx}" class="select-ctrl" style="padding:6px 8px; font-size:12px; width:auto;">
+                  ${dayOptions}
+                </select>
+                <button type="button" class="btn-primary" style="padding:6px 11px; font-size:12px;" onclick="pushWishToDay(${realIdx})">+ 排入</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        ${filterBar}
+        ${listHtml || '<div class="card" style="text-align:center; color:var(--text-sub); font-size:13px;">此分類尚無願望清單，點擊下方新增 ♡</div>'}
+        <button type="button" class="btn-dashed-full" onclick="openWishlistEditor(-1)">+ 新增願望清單景點</button>
+      `;
+    }
+
+    function setWishlistFilter(c) {
+      state.wishlistFilter = c;
+      renderAll();
+    }
+
+    function openWishlistEditor(idx) {
+      document.getElementById('wish-edit-idx').value = idx;
+      const delBtn = document.getElementById('btn-delete-wish');
+      if (idx >= 0 && state.data.wishlist[idx]) {
+        const w = state.data.wishlist[idx];
+        document.getElementById('wish-modal-heading').textContent = '♥ 編輯願望清單景點';
+        document.getElementById('wish-input-category').value = w.category || '美食咖啡';
+        document.getElementById('wish-input-name').value = w.name || '';
+        document.getElementById('wish-input-location').value = w.location || '';
+        document.getElementById('wish-input-maplink').value = w.mapLink || '';
+        document.getElementById('wish-input-notes').value = w.notes || '';
+        delBtn.style.display = 'inline-flex';
+      } else {
+        document.getElementById('wish-modal-heading').textContent = '♥ 新增願望清單景點';
+        document.getElementById('wish-input-category').value = state.wishlistFilter === '全部' ? '美食咖啡' : state.wishlistFilter;
+        document.getElementById('wish-input-name').value = '';
+        document.getElementById('wish-input-location').value = '';
+        document.getElementById('wish-input-maplink').value = '';
+        document.getElementById('wish-input-notes').value = '';
+        delBtn.style.display = 'none';
+      }
+      openModal('modal-wishlist-edit');
+    }
+
+    function saveWishlistModal() {
+      const idx = parseInt(document.getElementById('wish-edit-idx').value);
+      const name = document.getElementById('wish-input-name').value.trim();
+      if (!name) return showToast('請輸入景點或餐廳名稱！');
+
+      const obj = {
+        id: idx >= 0 ? state.data.wishlist[idx].id : 'w_' + Date.now(),
+        category: document.getElementById('wish-input-category').value,
+        name,
+        location: document.getElementById('wish-input-location').value.trim(),
+        mapLink: document.getElementById('wish-input-maplink').value.trim(),
+        notes: document.getElementById('wish-input-notes').value.trim()
+      };
+
+      if (idx >= 0) state.data.wishlist[idx] = obj;
+      else state.data.wishlist.push(obj);
+
+      closeModal('modal-wishlist-edit');
+      persistData(true);
+      showToast(idx >= 0 ? '已更新願望與備註' : `已加入「${name}」到願望清單`);
+    }
+
+    function removeCurrentWishModal() {
+      const idx = parseInt(document.getElementById('wish-edit-idx').value);
+      if (idx >= 0) {
+        state.data.wishlist.splice(idx, 1);
+        closeModal('modal-wishlist-edit');
+        persistData(true);
+        showToast('已刪除該願望項目');
+      }
+    }
+
+    function addWishlistItem() {
+      openWishlistEditor(-1);
+    }
+
+    function editWishlist(idx, key, val) {
+      state.data.wishlist[idx][key] = val;
+      persistData(false);
+    }
+
+    function deleteWishlist(idx) {
+      state.data.wishlist.splice(idx, 1);
+      persistData(true);
+    }
+
+    function pushWishToDay(wishIdx) {
+      const sel = document.getElementById('wish-day-sel-' + wishIdx);
+      const targetDay = parseInt(sel ? sel.value : state.selectedDay) || 1;
+      importWishItemToDay(wishIdx, targetDay);
+    }
+
+    function importWishItemToDay(wishIdx, targetDay) {
+      const w = state.data.wishlist[wishIdx];
+      if (!w) return;
+      if (!state.data.itinerary[targetDay]) state.data.itinerary[targetDay] = [];
+      state.data.itinerary[targetDay].push({
+        id: 'it_' + Date.now(),
+        time: '12:00',
+        transport: '步行',
+        spot: w.name || '未命名景點',
+        duration: '60 分鐘',
+        link: w.mapLink || (w.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.location + ' ' + w.name)}` : ''),
+        notes: w.notes || ''
+      });
+      persistData(false);
+      showToast(`✅ 已將「${w.name || '景點'}」與備註導入 Day ${targetDay}！`);
+    }
+
+    function openWishlistImportModal() {
+      const day = state.selectedDay;
+      document.getElementById('import-day-num').textContent = day;
+      const container = document.getElementById('wishlist-import-container');
+      if (!state.data.wishlist.length) {
+        container.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-sub); font-size:13px;">願望清單目前是空的，請先到「願望清單」分頁新增景點！</div>';
+      } else {
+        container.innerHTML = state.data.wishlist.map((w, idx) => `
+          <div style="background:#fff; border:1px solid var(--border-hairline); border-radius:14px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:700; font-size:14px;">${esc(w.name || '未命名景點')}</div>
+              <div style="font-size:11px; color:var(--text-sub);">${esc(w.location || w.category)}</div>
+              ${w.notes && w.notes.trim() ? `<div style="font-size:11px; color:var(--cocoa); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📝 ${esc(w.notes)}</div>` : ''}
+            </div>
+            <button type="button" class="btn-primary" style="padding:6px 12px; font-size:12px; flex-shrink:0;" onclick="importWishItemToDay(${idx}, ${day}); closeModal('modal-wishlist-import'); renderAll();">
+              + 導入
+            </button>
+          </div>
+        `).join('');
+      }
+      openModal('modal-wishlist-import');
+    }
+
+    /* ==========================================================================
+       分頁 5：行前準備 (注意事項區 + 異地旅行常用語 + 獨立旅伴勾選清單)
+       ========================================================================== */
+    function renderPackingView() {
+      normalizePackingData();
+      const packing = state.data.packing;
+      const notices = packing.notices || [];
+      const phrases = packing.phrases || [];
+      const people = packing.people || [];
+
+      let activePerson = people.find((p) => p.id === packing.activePersonId) || people[0];
+      if (!activePerson) {
+        activePerson = { id: 'person_1', name: '旅伴 A', categories: getDefaultPackingCategories() };
+        packing.people = [activePerson];
+        packing.activePersonId = activePerson.id;
+      }
+
+      // 1. 最上方：旅伴共用「注意事項」區塊（可自由增減）
+      const noticesHtml = `
+        <div class="notice-card">
+          <div class="section-header" style="margin-bottom:10px;">
+            <h3 class="section-title">📌 注意事項（旅伴共用提醒）</h3>
+            <span class="cover-tag">${notices.length} 則</span>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:10px;">
+            ${notices.length ? notices.map((note, nIdx) => `
+              <div class="notice-item-row">
+                <div style="display:flex; gap:7px; align-items:flex-start; word-break:break-word;">
+                  <span style="color:var(--cocoa); font-weight:700;">•</span>
+                  <span>${esc(note)}</span>
+                </div>
+                <button type="button" class="icon-mini-btn" title="刪除注意事項" onclick="removeNoticeItem(${nIdx})">✕</button>
+              </div>
+            `).join('') : '<div style="font-size:12px; color:var(--text-muted); padding:4px 2px;">尚無注意事項，歡迎在下方新增提醒</div>'}
+          </div>
+
+          <div style="display:flex; gap:6px; padding-top:8px; border-top:1px dashed var(--border-hairline);">
+            <input type="text" id="new-notice-input" class="input-ctrl" placeholder="新增注意事項 (例：記得提前辦理線上報到)..." onkeydown="if(event.key==='Enter') addNoticeItem()" />
+            <button type="button" class="btn-primary" style="padding:8px 13px; font-size:12px; flex-shrink:0;" onclick="addNoticeItem()">+ 新增</button>
+          </div>
+        </div>
+      `;
+
+      // 2. 注意事項下方：異地旅行常用語區 (中文 / 外文對照 及 外文發音筆記)
+      const phrasesHtml = `
+        <div class="phrase-card">
+          <div class="section-header" style="margin-bottom:10px;">
+            <h3 class="section-title">🗣️ 異地旅行常用語</h3>
+            <span class="cover-tag" style="background:var(--slate-blue-light); color:var(--slate-blue-dark);">${phrases.length} 句對照</span>
+          </div>
+
+          <div>
+            ${phrases.length ? phrases.map((ph, pIdx) => `
+              <div class="phrase-entry">
+                <div class="phrase-entry-top">
+                  <input type="text" class="phrase-zh-input" value="${esc(ph.zh)}" placeholder="輸入中文意思..." oninput="editPhraseItem(${pIdx}, 'zh', this.value)" />
+                  <div style="display:flex; gap:4px; flex-shrink:0;">
+                    <button type="button" class="icon-mini-btn" title="放大給當地人看" onclick="openPhraseZoom(${pIdx})">🔍</button>
+                    <button type="button" class="icon-mini-btn" title="複製外文" onclick="copyPhraseForeign(${pIdx})">📋</button>
+                    <button type="button" class="icon-mini-btn" style="color:var(--danger);" title="刪除常用語" onclick="removePhraseItem(${pIdx})">✕</button>
+                  </div>
+                </div>
+
+                <input type="text" class="phrase-foreign-input" value="${esc(ph.foreign)}" placeholder="輸入外文原文 (例：화장실이 어디예요?)" oninput="editPhraseItem(${pIdx}, 'foreign', this.value)" />
+
+                <div class="phrase-pron-row">
+                  <span class="phrase-pron-tag">發音筆記</span>
+                  <input type="text" class="phrase-pron-input" value="${esc(ph.pron)}" placeholder="輸入諧音或羅馬拼音 (例：華江洗里 歐低耶喲)" oninput="editPhraseItem(${pIdx}, 'pron', this.value)" />
+                </div>
+              </div>
+            `).join('') : '<div style="font-size:12px; color:var(--text-muted); padding:6px 2px;">尚無常用語，可在下方新增中文／外文對照與發音筆記</div>'}
+          </div>
+
+          <div class="phrase-add-box">
+            <div style="font-size:11px; font-weight:700; color:var(--slate-blue-dark);">+ 新增旅行常用語對照</div>
+            <input type="text" id="new-phrase-zh" class="input-ctrl" style="background:#fff;" placeholder="1. 中文意思 (例：請問可以刷卡嗎？)" />
+            <input type="text" id="new-phrase-foreign" class="input-ctrl" style="background:#fff;" placeholder="2. 外文原文 (例：카드 결제 되나요?)" />
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="new-phrase-pron" class="input-ctrl" style="background:#fff;" placeholder="3. 外文發音筆記 (例：卡得 溝接 推拿喲)" onkeydown="if(event.key==='Enter') addPhraseItem()" />
+              <button type="button" class="btn-primary" style="padding:8px 14px; font-size:12px; flex-shrink:0;" onclick="addPhraseItem()">加入</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 3. 人物切換列
+      const personTabsHtml = `
+        <div class="person-bar no-scrollbar">
+          ${people.map((p) => `
+            <button type="button" class="person-chip ${p.id === activePerson.id ? 'active' : ''}" onclick="selectPackingPerson('${p.id}')">
+              👤 ${esc(p.name)}
+            </button>
+          `).join('')}
+          <button type="button" class="person-chip" style="border-style:dashed; color:var(--cocoa);" onclick="addPackingPerson()">
+            + 新增人物
+          </button>
+        </div>
+      `;
+
+      // 計算該人物獨立完成進度
+      let totalCount = 0;
+      let checkedCount = 0;
+      activePerson.categories.forEach((c) => {
+        c.items.forEach((it) => {
+          totalCount++;
+          if (it.checked) checkedCount++;
+        });
+      });
+      const pct = totalCount ? Math.round((checkedCount / totalCount) * 100) : 0;
+
+      const headerCard = `
+        <div class="card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px; flex:1;">
+              <span style="font-size:13px; color:var(--cocoa); font-weight:600;">清單擁有者：</span>
+              <input type="text" class="input-ctrl" style="padding:5px 9px; font-weight:700; max-width:130px;" value="${esc(activePerson.name)}" oninput="renamePackingPerson('${activePerson.id}', this.value)" />
+            </div>
+            ${people.length > 1 ? `<button type="button" class="icon-mini-btn" style="color:var(--danger);" title="刪除此人物" onclick="deletePackingPerson('${activePerson.id}')">🗑️</button>` : ''}
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-sub);">
+            <span>獨立專屬清單（與其他旅伴互不影響）</span>
+            <strong>${checkedCount} / ${totalCount} (${pct}%)</strong>
+          </div>
+        </div>
+      `;
+
+      const catsHtml = activePerson.categories.map((cat, catIdx) => `
+        <div class="card">
+          <div class="section-header" style="margin-bottom:8px;">
+            <h3 class="section-title">🧳 ${esc(cat.title)}</h3>
+            <span style="font-size:11px; color:var(--text-muted);">${cat.items.filter((i) => i.checked).length}/${cat.items.length}</span>
+          </div>
+
+          <div>
+            ${cat.items.map((item, itemIdx) => `
+              <div class="check-item-row">
+                <label class="check-label ${item.checked ? 'done' : ''}">
+                  <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="togglePackItem('${activePerson.id}', ${catIdx}, ${itemIdx})" />
+                  <span>${esc(item.name)}</span>
+                </label>
+                <button type="button" class="icon-mini-btn" title="刪除項目" onclick="removePackItem('${activePerson.id}', ${catIdx}, ${itemIdx})">✕</button>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="display:flex; gap:6px; margin-top:10px; padding-top:8px; border-top:1px dashed var(--border-hairline);">
+            <input type="text" id="new-pack-input-${catIdx}" class="input-ctrl" placeholder="新增${esc(cat.title)}項目..." onkeydown="if(event.key==='Enter') addPackItem('${activePerson.id}', ${catIdx})" />
+            <button type="button" class="btn-secondary" style="flex-shrink:0;" onclick="addPackItem('${activePerson.id}', ${catIdx})">+ 新增</button>
+          </div>
+        </div>
+      `).join('');
+
+      return noticesHtml + phrasesHtml + personTabsHtml + headerCard + catsHtml;
+    }
+
+    /* 注意事項增減邏輯 */
+    function addNoticeItem() {
+      normalizePackingData();
+      const inp = document.getElementById('new-notice-input');
+      const val = inp ? inp.value.trim() : '';
+      if (!val) return showToast('請先輸入注意事項內容');
+      state.data.packing.notices.push(val);
+      persistData(true);
+      showToast('📌 已新增注意事項');
+    }
+
+    function removeNoticeItem(nIdx) {
+      normalizePackingData();
+      state.data.packing.notices.splice(nIdx, 1);
+      persistData(true);
+      showToast('已移除該則注意事項');
+    }
+
+    /* 異地旅行常用語增減與複製放大邏輯 */
+    function addPhraseItem() {
+      normalizePackingData();
+      const zhEl = document.getElementById('new-phrase-zh');
+      const foreignEl = document.getElementById('new-phrase-foreign');
+      const pronEl = document.getElementById('new-phrase-pron');
+
+      const zh = zhEl ? zhEl.value.trim() : '';
+      const foreign = foreignEl ? foreignEl.value.trim() : '';
+      const pron = pronEl ? pronEl.value.trim() : '';
+
+      if (!zh && !foreign) {
+        return showToast('請至少輸入中文意思或外文原文');
+      }
+
+      state.data.packing.phrases.push({
+        id: 'ph_' + Date.now(),
+        zh,
+        foreign,
+        pron
+      });
+      persistData(true);
+      showToast('🗣️ 已新增旅行常用語');
+    }
+
+    function editPhraseItem(pIdx, key, val) {
+      normalizePackingData();
+      if (state.data.packing.phrases[pIdx]) {
+        state.data.packing.phrases[pIdx][key] = val;
+        persistData(false);
+      }
+    }
+
+    function removePhraseItem(pIdx) {
+      normalizePackingData();
+      state.data.packing.phrases.splice(pIdx, 1);
+      persistData(true);
+      showToast('已刪除該句常用語');
+    }
+
+    function copyPhraseForeign(pIdx) {
+      const ph = state.data.packing.phrases[pIdx];
+      if (!ph || !ph.foreign) return showToast('尚無外文內容可複製');
+      copyTextToClipboard(ph.foreign, '📋 已複製外文句子！');
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg))
+          .catch(() => fallbackCopyText(text, successMsg));
+      } else {
+        fallbackCopyText(text, successMsg);
+      }
+    }
+
+    function fallbackCopyText(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(successMsg);
+    }
+
+    let currentZoomForeignText = '';
+    function openPhraseZoom(pIdx) {
+      const ph = state.data.packing.phrases[pIdx];
+      if (!ph) return;
+      currentZoomForeignText = ph.foreign || '';
+      document.getElementById('zoom-phrase-zh').textContent = ph.zh || '旅行常用語';
+      document.getElementById('zoom-phrase-foreign').textContent = ph.foreign || '（未填寫外文）';
+      document.getElementById('zoom-phrase-pron').textContent = ph.pron ? `發音筆記：${ph.pron}` : '（未填寫發音筆記）';
+      openModal('modal-phrase-zoom');
+    }
+
+    function copyZoomPhrase() {
+      if (!currentZoomForeignText) return showToast('尚無外文內容可複製');
+      copyTextToClipboard(currentZoomForeignText, '📋 已複製外文句子！');
+    }
+
+    function selectPackingPerson(pid) {
+      state.data.packing.activePersonId = pid;
+      persistData(true);
+    }
+
+    function addPackingPerson() {
+      const num = state.data.packing.people.length + 1;
+      const newId = 'person_' + Date.now();
+      state.data.packing.people.push({
+        id: newId,
+        name: `旅伴 ${String.fromCharCode(64 + num)}`,
+        categories: getDefaultPackingCategories()
+      });
+      state.data.packing.activePersonId = newId;
+      persistData(true);
+    }
+
+    function renamePackingPerson(pid, newName) {
+      const p = state.data.packing.people.find((x) => x.id === pid);
+      if (p) {
+        p.name = newName;
+        persistData(false);
+      }
+    }
+
+    function deletePackingPerson(pid) {
+      if (state.data.packing.people.length <= 1) return;
+      state.data.packing.people = state.data.packing.people.filter((x) => x.id !== pid);
+      state.data.packing.activePersonId = state.data.packing.people[0].id;
+      persistData(true);
+    }
+
+    function togglePackItem(pid, catIdx, itemIdx) {
+      const p = state.data.packing.people.find((x) => x.id === pid);
+      if (!p) return;
+      p.categories[catIdx].items[itemIdx].checked = !p.categories[catIdx].items[itemIdx].checked;
+      persistData(true);
+    }
+
+    function addPackItem(pid, catIdx) {
+      const inp = document.getElementById('new-pack-input-' + catIdx);
+      const val = inp ? inp.value.trim() : '';
+      if (!val) return;
+      const p = state.data.packing.people.find((x) => x.id === pid);
+      if (!p) return;
+      p.categories[catIdx].items.push({ id: 'custom_' + Date.now(), name: val, checked: false });
+      persistData(true);
+    }
+
+    function removePackItem(pid, catIdx, itemIdx) {
+      const p = state.data.packing.people.find((x) => x.id === pid);
+      if (!p) return;
+      p.categories[catIdx].items.splice(itemIdx, 1);
+      persistData(true);
+    }
+
+    /* 啟動應用程式 */
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
